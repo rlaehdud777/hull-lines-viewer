@@ -102,5 +102,29 @@ function buttockRuns(table, y) {
   return { runs, marks };
 }
 
-module.exports = { findCrossings, interpolateZ, buttockLine, buttockRuns };
+/**
+ * 버턱선 Y 입력 검증 (사용자 입력). 소수 3자리, 0 < Y ≤ maxBreadth, 중복 금지.
+ * 오류는 한국어 메시지로 던진다.
+ */
+// 소수 3자리까지, 0 < Y ≤ 최대 반폭, 중복 금지. 오류는 한국어 메시지로 던진다.
+function parseBreadthList(raw, maxBreadth) {
+  const tokens = String(raw).split(/[\s,]+/).filter((t) => t.length > 0);
+  if (tokens.length === 0) throw new Error('버턱선 Y값을 하나 이상 입력하세요.');
+  const out = [];
+  for (const t of tokens) {
+    const n = Number(t);
+    if (!Number.isFinite(n)) throw new Error(`올바른 Y값이 아닙니다: "${t}"`);
+    if (/\.\d{4,}/.test(t)) throw new Error(`"${t}": 소수점 3자리까지만 입력할 수 있습니다.`);
+    if (n <= 0) throw new Error(`"${t}": Y값은 0보다 커야 합니다.`);
+    if (n > maxBreadth) throw new Error(`"${t}": 최대 반폭(${maxBreadth}) 이하로 입력하세요.`);
+    if (out.some((v) => Math.abs(v - n) < 1e-9)) throw new Error(`"${t}": 중복된 값입니다.`);
+    out.push(n);
+  }
+  return out.sort((a, b) => a - b);
+}
+
+
+const _api = { findCrossings, interpolateZ, buttockLine, buttockRuns, parseBreadthList };
+if (typeof module !== "undefined" && module.exports) module.exports = _api;
+if (typeof globalThis !== "undefined") Object.assign(globalThis, _api);
 

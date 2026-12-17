@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>선도 표시 앱 — Hull Lines Viewer</title>
+<style>
+  :root { --fg:#222; --muted:#666; --line:#e2e2e2; --bg:#fafafa; --card:#fff; --accent:#1f77b4; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; color:var(--fg); background:var(--bg); }
+  header { padding:14px 20px; background:#fff; border-bottom:1px solid var(--line); display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; }
+  header h1 { font-size:18px; margin:0; }
+  header .src { font-size:12px; color:var(--muted); }
+  main { max-width: 1040px; margin: 0 auto; padding: 16px; }
+  .toolbar { display:flex; flex-wrap:wrap; gap:10px 16px; align-items:center; background:var(--card); border:1px solid var(--line); border-radius:8px; padding:10px 14px; margin-bottom:12px; }
+  .toolbar label { font-size:13px; display:inline-flex; gap:6px; align-items:center; cursor:pointer; }
+  .toolbar input[type=text] { font-size:13px; padding:4px 6px; width:200px; border:1px solid #ccc; border-radius:4px; }
+  .toolbar button { font-size:13px; padding:5px 10px; border:1px solid #bbb; background:#fff; border-radius:4px; cursor:pointer; }
+  .toolbar button:hover { background:#f2f2f2; }
+  .drop { border:2px dashed #bbb; border-radius:8px; padding:12px; text-align:center; color:var(--muted); font-size:13px; background:#fff; margin-bottom:12px; }
+  .drop.over { border-color: var(--accent); color: var(--accent); }
+  .error { display:none; background:#fff1f0; border:1px solid #ffa39e; color:#a8071a; padding:10px 12px; border-radius:6px; margin-bottom:12px; font-size:13px; }
+  .error.show { display:block; }
+  .chart { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:8px 12px 4px; margin-bottom:14px; }
+  .chart h2 { font-size:15px; margin:6px 4px 2px; }
+  .chart .desc { font-size:12px; color:var(--muted); margin:0 4px 6px; }
+  .chart svg { display:block; margin:0 auto; }
+  .chart .tip { position:fixed; pointer-events:none; background:rgba(0,0,0,.8); color:#fff; font-size:12px; padding:4px 7px; border-radius:4px; display:none; z-index:10; }
+  .notes { font-size:12px; color:var(--muted); line-height:1.6; margin:6px 0 16px; }
+  .notes b { color:var(--fg); }
+  .ctrl { display:flex; flex-wrap:wrap; gap:8px; align-items:center; font-size:12px; margin:4px 4px 8px; }
+  .ctrl select { font-size:12px; padding:2px 4px; }
+  .chip { display:inline-flex; gap:4px; align-items:center; border:1px solid #ccc; border-radius:12px; padding:2px 8px; cursor:pointer; background:#fff; font-size:12px; }
+  .chip.on { background:#e7f1fb; border-color:var(--accent); }
+  @media (max-width: 700px) { header{flex-direction:column;align-items:flex-start;} }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>선도 표시 앱 (Body / Half Breadth / Profile Plan)</h1>
+    <div class="src" id="srcLabel">데이터: 기본 offset-table.txt (내장)</div>
+  </div>
+  <div class="toolbar" style="margin:0">
+    <input type="file" id="file" accept=".txt,.csv" />
+    <span class="src">또는 .txt/.csv 를 아래 영역에 끌어다 놓으세요</span>
+  </div>
+</header>
+
+<main>
+  <div class="drop" id="drop">여기에 offset 파일(.txt / .csv)을 끌어다 놓으면 모든 도면을 다시 그립니다.</div>
+  <div class="error" id="err"></div>
+
+  <div class="toolbar">
+    <button id="resetBtn" type="button">기본 데이터로 되돌리기</button>
+    <label><input type="checkbox" id="equal"> 1:1 비율 고정 (실제 비율로 보기)</label>
+    <label><input type="checkbox" id="sym"> Body / Half Breadth 대칭 보기 (-Y ~ +Y)</label>
+    <span class="src">선택 강조: 도면에서 선을 클릭하면 나머지가 흐려집니다. 다시 클릭하면 해제.</span>
+  </div>
+
+  <section class="chart">
+    <h2>1. Body Plan (정면도, Y–Z)</h2>
+    <p class="desc">기본: 후부(St 0~10)는 CL 왼쪽, 전부(St 10~20)는 오른쪽. 중앙 단면 St 10은 양쪽 모두 표시.</p>
+    <div class="ctrl" id="bodyChips"></div>
+    <div id="body"></div>
+  </section>
+
+  <section class="chart">
+    <h2>2. Half Breadth Plan (평면도, X–Y)</h2>
+    <p class="desc">수선(Z)별 반폭 곡선. X는 실제 스테이션 위치(position) 기준, 간격은 비등간격입니다.</p>
+    <div class="ctrl" id="hbChips"></div>
+    <div id="hb"></div>
+  </section>
+
+  <section class="chart">
+    <h2>3. Profile Plan (측면도, X–Z, 버턱선)</h2>
+    <p class="desc">일정 반폭 Y에서 선체를 자른 버턱선. 각 스테이션 교차점만 직선으로 연결합니다.</p>
+    <div class="ctrl">
+      <label>버턱선 Y 추가/변경 (쉼표로 구분, 소수 3자리까지):
+        <input type="text" id="ysInput" value="1, 2, 4, 6, 7.5, 8">
+      </label>
+      <button type="button" id="ysApply">적용</button>
+      <span id="ysMsg" style="color:#a8071a"></span>
+    </div>
+    <div id="profile"></div>
+  </section>
+
+  <div class="notes">
+    <b>읽는 법</b> · 축 단위는 원본과 같은 "미지의 길이 단위"입니다(단위 기호 없음).
+    · 마우스를 선 위의 점에 올리면 스테이션 번호·X·Y·Z 값이 나옵니다.
+    · 1:1 비율을 끄면 세로 방향이 확대되어 보이며, 이때 화면의 기울기는 실제와 다릅니다.
+    · 원본 <code>offset-table.txt</code>는 수정하지 않습니다.
+  </div>
+</main>
+
+<div class="tip" id="tip"></div>
+
+<script src="src/sample-data.js"></script>
+<script src="src/parser.js"></script>
+<script src="src/geometry.js"></script>
+<script src="src/renderer.js"></script>
+<script src="src/app.js"></script>
+</body>
+</html>

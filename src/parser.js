@@ -61,4 +61,7 @@ function toNumber(raw, where) {
   return n;
 }
 
-module.exports = { parseOffsetTable };
+
+
+if (typeof module !== "undefined" && module.exports) module.exports = { parseOffsetTable };
+if (typeof globalThis !== "undefined") Object.assign(globalThis, { parseOffsetTable });
