@@ -62,4 +62,45 @@ function buttockLine(table, y) {
   return points;
 }
 
-module.exports = { findCrossings, interpolateZ, buttockLine };
+/**
+ * 버턱선을 그리기 위한 구조: 연속된 선 조각(runs)과 고립된 교차점(marks).
+ * - 교차가 정확히 1개인 연속 스테이션은 X 순서대로 한 선으로 잇는다.
+ * - 교차가 0개인 스테이션에서는 선이 끊긴다(선체 바깥).
+ * - 한 스테이션에 교차가 2개 이상이면(예: St 12, Y=8.13) 그 점들은 선을 잇지 않고 marks로 따로 둔다.
+ */
+function buttockRuns(table, y) {
+  const stations = [...table.stations].sort((a, b) => a.position - b.position);
+  const runs = [];
+  const marks = [];
+  let current = [];
+  const flush = () => {
+    if (current.length) runs.push(current);
+    current = [];
+  };
+  for (const st of stations) {
+    const zs = findCrossings(st.halfBreadths, table.waterlines, y).filter(Number.isFinite);
+    // 평탄 구간: 인접 두 수선의 반폭이 모두 정확히 y인 구간 → 그 X에서 세로 선분
+    const flat = [];
+    for (let i = 0; i < table.waterlines.length - 1; i++) {
+      if (Math.abs(st.halfBreadths[i] - y) < EPS && Math.abs(st.halfBreadths[i + 1] - y) < EPS) {
+        flat.push([table.waterlines[i], table.waterlines[i + 1]]);
+      }
+    }
+    if (flat.length) {
+      flush();
+      const zMin = Math.min(...flat.flat());
+      const zMax = Math.max(...flat.flat());
+      runs.push([{ station: st.station, x: st.position, z: zMin }, { station: st.station, x: st.position, z: zMax }]);
+    } else if (zs.length === 1) {
+      current.push({ station: st.station, x: st.position, z: zs[0] });
+    } else {
+      flush();
+      for (const z of zs) marks.push({ station: st.station, x: st.position, z });
+    }
+  }
+  flush();
+  return { runs, marks };
+}
+
+module.exports = { findCrossings, interpolateZ, buttockLine, buttockRuns };
+
