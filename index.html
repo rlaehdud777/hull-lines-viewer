@@ -34,6 +34,16 @@
   .chip.on { background:#e7f1fb; border-color:var(--accent); }
   .station.dim, .wl-curve.dim, .buttock.dim { opacity: .15; }
   .station, .wl-curve, .buttock { transition: opacity .15s; }
+  .chart-actions { display:flex; justify-content:flex-end; margin:0 4px 4px; }
+  .chart-actions button { font-size:12px; padding:3px 8px; border:1px solid #bbb; background:#fff; border-radius:4px; cursor:pointer; }
+  .chart-actions button:disabled { opacity:.4; cursor:default; }
+  .empty-card { background:var(--card); border:1px dashed #bbb; border-radius:8px; padding:28px 16px; color:var(--muted); text-align:center; font-size:13px; margin-bottom:14px; }
+  .data-panel { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:8px 12px; margin-bottom:14px; font-size:12px; }
+  .data-panel summary { cursor:pointer; font-size:13px; }
+  .data-table { border-collapse:collapse; margin:8px 0; font-size:11px; }
+  .data-table th, .data-table td { border:1px solid #e2e2e2; padding:3px 6px; text-align:right; }
+  .data-table th { background:#f6f6f6; }
+  .legend-buttock { cursor:pointer; }
   @media (max-width: 700px) { header{flex-direction:column;align-items:flex-start;} }
 </style>
 </head>
@@ -41,7 +51,7 @@
 <header>
   <div>
     <h1>선도 표시 앱 (Body / Half Breadth / Profile Plan)</h1>
-    <div class="src" id="srcLabel">데이터: 기본 offset-table.txt (내장)</div>
+    <div class="src" id="srcLabel">데이터: 기본 offset-table.txt (내장 · 스테이션 25개, 수선 7개)</div>
   </div>
   <div class="toolbar" style="margin:0">
     <input type="file" id="file" accept=".txt,.csv" />
@@ -55,6 +65,8 @@
 
   <div class="toolbar">
     <button id="resetBtn" type="button">기본 데이터로 되돌리기</button>
+    <button id="clearBtn" type="button">현재 파일 비우기</button>
+    <button id="backBtn" type="button" disabled>이전 상태로 되돌리기</button>
     <label><input type="checkbox" id="equal"> 1:1 비율 고정 (실제 비율로 보기)</label>
     <label><input type="checkbox" id="sym"> Body / Half Breadth 대칭 보기 (-Y ~ +Y)</label>
     <span class="src">선택 강조: 도면에서 선을 클릭하면 나머지가 흐려집니다. 다시 클릭하면 해제.</span>
@@ -64,6 +76,7 @@
     <h2>1. Body Plan (정면도, Y–Z)</h2>
     <p class="desc">기본: 후부(St 0~10)는 CL 왼쪽, 전부(St 10~20)는 오른쪽. 중앙 단면 St 10은 양쪽 모두 표시.</p>
     <div class="ctrl" id="bodyChips"></div>
+    <div class="chart-actions"><button type="button" data-save="body">SVG 저장</button></div>
     <div id="body"></div>
   </section>
 
@@ -71,6 +84,7 @@
     <h2>2. Half Breadth Plan (평면도, X–Y)</h2>
     <p class="desc">수선(Z)별 반폭 곡선. X는 실제 스테이션 위치(position) 기준, 간격은 비등간격입니다.</p>
     <div class="ctrl" id="hbChips"></div>
+    <div class="chart-actions"><button type="button" data-save="hb">SVG 저장</button></div>
     <div id="hb"></div>
   </section>
 
@@ -84,8 +98,14 @@
       <button type="button" id="ysApply">적용</button>
       <span id="ysMsg" style="color:#a8071a"></span>
     </div>
+    <div class="chart-actions"><button type="button" data-save="profile">SVG 저장</button></div>
     <div id="profile"></div>
   </section>
+
+  <details class="data-panel">
+    <summary>원본 오프셋 데이터 표 보기 (접힘)</summary>
+    <div id="dataTable"></div>
+  </details>
 
   <div class="notes">
     <b>읽는 법</b> · 축 단위는 원본과 같은 "미지의 길이 단위"입니다(단위 기호 없음).
@@ -101,6 +121,7 @@
 <script src="src/parser.js"></script>
 <script src="src/geometry.js"></script>
 <script src="src/renderer.js"></script>
+<script src="src/history.js"></script>
 <script src="src/app.js"></script>
 </body>
 </html>

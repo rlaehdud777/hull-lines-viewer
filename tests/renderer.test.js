@@ -150,10 +150,10 @@ test('Profile: 임의 외삽 없음 안내 문구(Z=0·7.8 경계까지 연장�
   assert.match(renderProfilePlan(table, {}), /임의 외삽 없이/);
 });
 
-test('Profile: X축 양 끝 방향 표기(후부 St 0 / 전부 St 20)', () => {
+test('Profile: X축 양 끝 방향 표기(선미 St 0 / 선수 St 20)', () => {
   const svg = renderProfilePlan(table, {});
-  assert.match(svg, /← 후부 \(St 0\)/);
-  assert.match(svg, /전부 \(St 20\) →/);
+  assert.match(svg, /← 선미 \(St 0\)/);
+  assert.match(svg, /선수 \(St 20\) →/);
 });
 
 test('Profile: 주요 스테이션 라벨 짝수 0~20, 58.38(St 12) 표시', () => {
@@ -272,4 +272,76 @@ test('Body 1:1 OFF: 점선 CL 기둥이 어떤 스테이션 라벨(St 20 등) �
     const right = anchor === 'start' ? x + width : anchor === 'middle' ? x + width / 2 : x;
     assert.ok(!(left - 4 <= cx && cx <= right + 4), `${name} 라벨(${left.toFixed(1)}~${right.toFixed(1)})이 CL(x=${cx}) 위에 있음`);
   }
+});
+
+// ── 2026-12-18 추가 요구: 방향 표기 통일, 다중 교차 설명, 버턱선 범례 클릭 ──
+test('방향 표기 통일: Body 후부/전부는 선미/선수로 표기', () => {
+  const svg = renderBodyPlan(table, { symmetric: false });
+  assert.match(svg, /← 선미 \(St 0~10\)/);
+  assert.match(svg, /선수 \(St 10~20\) →/);
+  assert.doesNotMatch(svg, /후부 \(St 0~10\)/);
+});
+
+test('방향 표기 통일: Profile 양 끝은 ← 선미 (St 0) / 선수 (St 20) →', () => {
+  const svg = renderProfilePlan(table, {});
+  assert.match(svg, /← 선미 \(St 0\)/);
+  assert.match(svg, /선수 \(St 20\) →/);
+  assert.doesNotMatch(svg, /후부 \(St 0\)/);
+});
+
+test('Profile 범례: 다중 교차 스테이션이 점으로만 표시된다는 설명이 있다', () => {
+  const svg = renderProfilePlan(table, { ys: [8.125] });
+  assert.match(svg, /다중 교차 스테이션은/);
+  assert.match(svg, /오연결 방지로 점만 표시/);
+});
+
+test('Profile 버턱선 범례 클릭 강조: 선택 외 버턱선은 dim, 범례 항목은 data-y를 가진다', () => {
+  const svg = renderProfilePlan(table, { ys: [1, 2, 4], selected: '2' });
+  assert.equal(count(svg, /<g class="buttock dim"/g), 2);
+  assert.match(svg, /<g class="legend-buttock" data-y="1"/);
+  assert.match(svg, /<g class="legend-buttock" data-y="2"/);
+});
+
+test('빈 상태: 도면 대신 안내 문구를 주는 함수가 있다', () => {
+  const { renderEmptyNotice } = require('../src/renderer.js');
+  assert.equal(typeof renderEmptyNotice, 'function');
+  assert.match(renderEmptyNotice(), /오프셋 파일\(\.txt \/ \.csv\)을 선택하거나 끌어다 놓으면 3개 선도가 표시됩니다\./);
+});
+
+test('빈 상태 안내 문구는 SVG 파일 저장 가능 여부와 상관없이 텍스트만 가진다', () => {
+  const { renderEmptyNotice } = require('../src/renderer.js');
+  assert.doesNotMatch(renderEmptyNotice(), /<svg/);
+});
+
+test('원본 표 패널: 스테이션×수선 표를 만들고 빈 상태는 안내 문구를 준다', () => {
+  const { renderDataTable } = require('../src/renderer.js');
+  const html = renderDataTable(table);
+  assert.match(html, /<table/);
+  assert.equal(count(html, /<tr>/g), 1 + table.stations.length);
+  assert.match(html, /<th>Z=6\.5<\/th>/);
+  assert.equal(renderDataTable(null), '표시할 데이터가 없습니다.');
+});
+
+test('Profile 범례 설명 줄은 SVG 오른쪽 밖으로 나가지 않도록 두 줄 이하로 나뉜다', () => {
+  const svg = renderProfilePlan(table, { ys: [1, 2, 4, 6, 7.5, 8] });
+  const lines = [...svg.matchAll(/<text x="(\d+)"[^>]*>([^<]*)<\/text>/g)]
+    .filter(([, , t]) => /다중 교차|오연결/.test(t));
+  assert.ok(lines.length >= 1, '다중 교차 설명 없음');
+  for (const [, x, t] of lines) assert.ok(Number(x) + t.length * 6 <= 900, `설명이 SVG 폭을 넘음: ${t}`);
+});
+
+test('Half Breadth: CL 라벨은 St 20 라벨과 같은 높이에 놓이지 않는다', () => {
+  const svg = renderHalfBreadthPlan(table, {});
+  const cl = svg.match(/<text class="cl-label" x="([\d.]+)" y="([\d.]+)"/);
+  const st20 = svg.match(/<text class="st-label" x="([\d.]+)" y="([\d.]+)"[^>]*>St 20</);
+  assert.ok(cl && st20, 'CL/St 20 라벨 없음');
+  const dx = Math.abs(Number(cl[1]) - Number(st20[1]));
+  const dy = Math.abs(Number(cl[2]) - Number(st20[2]));
+  assert.ok(dx > 30 || dy > 14, `CL(${cl[1]},${cl[2]})과 St 20(${st20[1]},${st20[2]}) 겹침 위험`);
+});
+
+test('Profile 1:1 ON: Z 축 라벨은 서로 겹치지 않도록 간격을 줄인다(인접 라벨 간격 ≥ 12px)', () => {
+  const svg = renderProfilePlan(table, { equal: true });
+  const ys = [...svg.matchAll(/<text x="[\d.]+" y="([\d.]+)"[^>]*>Z [\d.]+<\/text>/g)].map((m) => Number(m[1])).sort((a, b) => a - b);
+  for (let i = 1; i < ys.length; i++) assert.ok(ys[i] - ys[i - 1] >= 12, `Z 라벨 간격 ${ys[i] - ys[i - 1]}px`);
 });

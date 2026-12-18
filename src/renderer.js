@@ -180,8 +180,8 @@ function renderBodyPlan(table, { symmetric = false, equal = false, selected = nu
   body += `<text class="st-label" x="${(b.left + b.width - 4).toFixed(2)}" y="${(b.top + b.height + 46).toFixed(2)}" text-anchor="end" fill="#333" font-size="10">St 10 = 중앙 기준 단면(양쪽 표시)</text>`;
 
   if (!symmetric) {
-    body += `<text x="${b.left + 4}" y="${b.top - 28}" fill="#333">← 후부 (St 0~10)</text>`;
-    body += `<text x="${b.left + b.width - 4}" y="${b.top - 28}" text-anchor="end" fill="#333">전부 (St 10~20) →</text>`;
+    body += `<text x="${b.left + 4}" y="${b.top - 28}" fill="#333">← 선미 (St 0~10)</text>`;
+    body += `<text x="${b.left + b.width - 4}" y="${b.top - 28}" text-anchor="end" fill="#333">선수 (St 10~20) →</text>`;
   }
   body += `<text x="${b.left + b.width / 2}" y="${H - 22}" text-anchor="middle" fill="#333">${symmetric ? '횡좌표 Y (-Y ~ +Y, 길이 단위)' : '반폭 Y (길이 단위)'}</text>`;
   body += `<text x="14" y="${b.top + b.height / 2}" transform="rotate(-90 14 ${b.top + b.height / 2})" text-anchor="middle" fill="#333">수선 높이 Z</text>`;
@@ -210,10 +210,11 @@ function renderHalfBreadthPlan(table, { symmetric = false, equal = false, select
   body += valueTicksVertical(ax, b, yBottom, yTop, 2, false);
   body += stationAxis(table, ax, b);
 
-  // CL (Y=0): 라벨은 플롯 오른쪽 바깥 중간 (St 20 / 97.3 아래 글자와 겹치지 않는 위치)
+  // CL (Y=0): 비대칭 모드에서 CL은 플롯 아래 가장자리라 아래쪽 St 20 라벨과 같은 높이에 놓인다.
+  // 그래서 라벨은 플롯 바로 위 오른쪽 끝(방향 안내 아래)에 둔다. 가운데 설명 문구와도 떨어져 있다.
   const y0 = ax.toY(0).toFixed(2);
   body += `<line class="cl-line" x1="${b.left}" x2="${b.left + b.width}" y1="${y0}" y2="${y0}" stroke="#555" stroke-dasharray="4 3"/>`;
-  body += `<text class="cl-label" x="${b.left + b.width + 6}" y="${y0}" dominant-baseline="middle" fill="#333">CL</text>`;
+  body += `<text class="cl-label" x="${b.left + b.width}" y="${b.top - 14}" text-anchor="end" fill="#333">CL (Y=0)</text>`;
 
   const legend = [];
   table.waterlines.forEach((z, k) => {
@@ -256,11 +257,14 @@ function renderProfilePlan(table, { ys = DEFAULT_BUTTOCKS, equal = false, select
   const b = ax.box;
   let body = '';
 
-  for (const z of table.waterlines) {
+  // Z 라벨: 1:1 모드는 플롯이 낮아 인접 라벨이 붙으므로 한 칸 건너뛰어 표시(수선 선은 모두 그림)
+  table.waterlines.forEach((z, k) => {
     const y = ax.toY(z).toFixed(2);
     body += `<line class="wl-line" x1="${b.left}" x2="${b.left + b.width}" y1="${y}" y2="${y}" stroke="#ececec"/>`;
-    body += `<text x="${b.left - 6}" y="${y}" text-anchor="end" dominant-baseline="middle" fill="#666" font-size="10">Z ${z}</text>`;
-  }
+    if (!equal || k % 2 === 0 || k === table.waterlines.length - 1) {
+      body += `<text x="${b.left - 6}" y="${y}" text-anchor="end" dominant-baseline="middle" fill="#666" font-size="10">Z ${z}</text>`;
+    }
+  });
   body += stationAxis(table, ax, b);
 
   ys.forEach((y, k) => {
@@ -277,21 +281,23 @@ function renderProfilePlan(table, { ys = DEFAULT_BUTTOCKS, equal = false, select
     body += `<g class="buttock${dim}" data-y="${y}" data-tip="버턱선 Y=${y}">${segs}</g>`;
   });
 
-  body += `<text class="dir-note" x="${b.left}" y="34" fill="#333">← 후부 (St 0)</text>`;
-  body += `<text class="dir-note" x="${b.left + b.width}" y="34" text-anchor="end" fill="#333">전부 (St 20) →</text>`;
+  body += `<text class="dir-note" x="${b.left}" y="34" fill="#333">← 선미 (St 0)</text>`;
+  body += `<text class="dir-note" x="${b.left + b.width}" y="34" text-anchor="end" fill="#333">선수 (St 20) →</text>`;
 
   const lx = b.left + b.width + 52;
   body += `<text x="${lx}" y="${b.top + 10}" font-weight="bold" fill="#333">버턱선 (Y)</text>`;
   ys.forEach((y, i) => {
     const yy = b.top + 30 + i * 20;
     const color = BUTTOCK_PALETTE[i % BUTTOCK_PALETTE.length];
-    body += `<g class="legend-buttock"><rect x="${lx}" y="${yy - 8}" width="14" height="10" fill="${color}"/><text x="${lx + 20}" y="${yy}" fill="#333">Y = ${y}</text></g>`;
+    body += `<g class="legend-buttock" data-y="${y}"><rect x="${lx}" y="${yy - 8}" width="14" height="10" fill="${color}"/><text x="${lx + 20}" y="${yy}" fill="#333">Y = ${y}</text></g>`;
   });
   const noteY = b.top + 30 + ys.length * 20 + 16;
   body += `<text x="${lx}" y="${noteY}" fill="#666" font-size="11">계산: 인접 수선 사이</text>`;
   body += `<text x="${lx}" y="${noteY + 14}" fill="#666" font-size="11">선형 보간 (직선 기준)</text>`;
   body += `<text x="${lx}" y="${noteY + 30}" fill="#666" font-size="11">임의 외삽 없이</text>`;
   body += `<text x="${lx}" y="${noteY + 44}" fill="#666" font-size="11">교차점만 직선으로 연결</text>`;
+  body += `<text x="${lx}" y="${noteY + 58}" fill="#666" font-size="11">다중 교차 스테이션은</text>`;
+  body += `<text x="${lx}" y="${noteY + 72}" fill="#666" font-size="11">오연결 방지로 점만 표시</text>`;
 
   body += `<text x="${b.left + b.width / 2}" y="${H - 22}" text-anchor="middle" fill="#333">X (position, 길이 단위)</text>`;
   body += `<text x="14" y="${b.top + b.height / 2}" transform="rotate(-90 14 ${b.top + b.height / 2})" text-anchor="middle" fill="#333">수선 높이 Z</text>`;
@@ -299,6 +305,21 @@ function renderProfilePlan(table, { ys = DEFAULT_BUTTOCKS, equal = false, select
   return svgWrap(W, H, body, 'Profile Plan');
 }
 
-const api = { renderBodyPlan, renderHalfBreadthPlan, renderProfilePlan, fitAxes };
+// 빈 상태(파일 비움) 안내: 도면 대신 중앙 안내 카드에 넣는 문구
+function renderEmptyNotice() {
+  return "오프셋 파일(.txt / .csv)을 선택하거나 끌어다 놓으면 3개 선도가 표시됩니다.";
+}
+
+// 원본 오프셋 표: 스테이션(행) × 수선(열). 데이터가 없으면 안내 문구를 돌려준다.
+function renderDataTable(table) {
+  if (!table) return "표시할 데이터가 없습니다.";
+  const head = "<tr><th>St</th><th>X</th>" + table.waterlines.map((z) => "<th>Z=" + z + "</th>").join("") + "</tr>";
+  const rows = table.stations.map((s) =>
+    "<tr><td>" + esc(s.station) + "</td><td>" + esc(s.position) + "</td>" +
+    s.halfBreadths.map((v) => "<td>" + esc(v) + "</td>").join("") + "</tr>").join("");
+  return "<table class=\"data-table\">" + head + rows + "</table>";
+}
+
+const api = { renderBodyPlan, renderHalfBreadthPlan, renderProfilePlan, fitAxes, renderEmptyNotice, renderDataTable };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 if (typeof globalThis !== 'undefined') Object.assign(globalThis, api);

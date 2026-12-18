@@ -1,10 +1,16 @@
-/* 앱 본체: 파일 입력 → 파싱 → 3면도 렌더 → 선택/툴팁/토글.
- * 계산은 geometry.js, 그리기는 renderer.js, 파싱은 parser.js에 있다. */
+/* 앱 본체: 파일 입력 → 파싱 → 3면도 렌더 → 선택/툴팁/토글 → 비우기·되돌리기·표·SVG 저장.
+ * 계산은 geometry.js, 그리기는 renderer.js, 파싱은 parser.js, 이전 상태 스택은 history.js에 있다. */
 (function () {
   'use strict';
 
   const $ = (id) => document.getElementById(id);
-  const state = { table: null, ys: [1, 2, 4, 6, 7.5, 8], selected: { body: null, hb: null, profile: null } };
+  const hist = createHistory(20);
+  const state = {
+    table: null,
+    ys: [1, 2, 4, 6, 7.5, 8],
+    selected: { body: null, hb: null, profile: null },
+    source: { kind: '빈 상태', label: '데이터: 불러온 파일 없음' },
+  };
 
   function showError(msg) {
     const el = $('err');
@@ -13,19 +19,62 @@
   }
   function clearError() { $('err').classList.remove('show'); }
 
-  function loadText(text, label) {
-    try {
-      const table = parseOffsetTable(text);
-      state.table = table;
-      clearError();
-      $('srcLabel').textContent = `데이터: ${label} (스테이션 ${table.stations.length}개, 수선 ${table.waterlines.length}개)`;
-      render();
-    } catch (e) {
-      showError(e.message || '파일을 읽을 수 없습니다.');
-    }
+  function updateBackButton() { $('backBtn').disabled = !hist.canBack(); }
+
+  function refreshLabel() {
+    const t = state.table;
+    if (!t) { $('srcLabel').textContent = '데이터: 불러온 파일 없음'; return; }
+    $('srcLabel').textContent = `데이터: ${state.source.label} (${state.source.kind} · 스테이션 ${t.stations.length}개, 수선 ${t.waterlines.length}개)`;
   }
 
-  function loadDefault() { loadText(SAMPLE_OFFSET_TEXT, '기본 offset-table.txt (내장)'); }
+  // 상태를 바꾸는 유일한 경로. 성공한 변경만 히스토리에 쌓는다.
+  function commit(table, kind, label) {
+    hist.set({ kind, label, table });
+    state.table = table;
+    state.source = { kind, label };
+    clearError();
+    refreshLabel();
+    render();
+    updateBackButton();
+  }
+
+  // 파싱 실패한 파일은 상태를 바꾸지 않는다(기존 화면 유지, 히스토리에도 쌓지 않음).
+  function loadText(text, kind, label) {
+    let table;
+    try {
+      table = parseOffsetTable(text);
+    } catch (e) {
+      showError(e.message || '파일을 읽을 수 없습니다.');
+      return false;
+    }
+    commit(table, kind, label);
+    return true;
+  }
+
+  function loadDefault() { loadText(SAMPLE_OFFSET_TEXT, '내장', 'offset-table.txt (내장)'); }
+
+  function clearData() {
+    hist.set({ kind: '빈 상태', label: '데이터: 불러온 파일 없음', table: null });
+    state.table = null;
+    state.source = { kind: '빈 상태', label: '데이터: 불러온 파일 없음' };
+    $('file').value = ''; // 같은 파일을 다시 올려도 change 이벤트가 나도록 초기화
+    clearError();
+    refreshLabel();
+    render();
+    updateBackButton();
+  }
+
+  function goBack() {
+    const prev = hist.back();
+    if (!prev) return;
+    state.table = prev.table;
+    state.source = { kind: prev.kind, label: prev.label };
+    $('file').value = '';
+    clearError();
+    refreshLabel();
+    render();
+    updateBackButton();
+  }
 
   function readFile(file) {
     if (!file) return;
@@ -34,7 +83,7 @@
       return;
     }
     const reader = new FileReader();
-    reader.onload = () => loadText(String(reader.result), file.name);
+    reader.onload = () => loadText(String(reader.result), '업로드', file.name);
     reader.onerror = () => showError('파일을 읽는 중 오류가 났습니다.');
     reader.readAsText(file, 'utf-8');
   }
@@ -52,25 +101,40 @@
 
   function renderChips() {
     const t = state.table;
+    if (!t) { $('bodyChips').innerHTML = ''; $('hbChips').innerHTML = ''; return; }
     chipRow($('bodyChips'), t.stations.map((s) => ({ label: `St ${s.station}`, value: s.station })),
       state.selected.body, (v) => { state.selected.body = v; render(); });
     chipRow($('hbChips'), t.waterlines.map((z) => ({ label: `Z ${z}`, value: z })),
       state.selected.hb, (v) => { state.selected.hb = v; render(); });
   }
 
+  function setSaveEnabled(on) {
+    document.querySelectorAll('button[data-save]').forEach((b) => { b.disabled = !on; });
+  }
+
   function render() {
     const t = state.table;
-    if (!t) return;
+    renderChips();
+    if (!t) {
+      const notice = `<div class="empty-card">${renderEmptyNotice()}</div>`;
+      $('body').innerHTML = notice;
+      $('hb').innerHTML = notice;
+      $('profile').innerHTML = notice;
+      $('dataTable').innerHTML = renderDataTable(null);
+      setSaveEnabled(false);
+      return;
+    }
     const equal = $('equal').checked;
     const sym = $('sym').checked;
-    renderChips();
     $('body').innerHTML = renderBodyPlan(t, { symmetric: sym, equal, selected: state.selected.body });
     $('hb').innerHTML = renderHalfBreadthPlan(t, { symmetric: sym, equal, selected: state.selected.hb });
-    $('profile').innerHTML = renderProfilePlan(t, { ys: state.ys, equal });
+    $('profile').innerHTML = renderProfilePlan(t, { ys: state.ys, equal, selected: state.selected.profile });
+    $('dataTable').innerHTML = renderDataTable(t);
+    setSaveEnabled(true);
     attachInteractions();
   }
 
-  // 선/점을 클릭하면 그 스테이션(Body) 또는 수선(HB)을 선택해 나머지를 흐리게 한다.
+  // 선/점을 클릭하면 그 스테이션(Body), 수선(HB), 버턱선(Profile)을 선택해 나머지를 흐리게 한다.
   function attachInteractions() {
     document.querySelectorAll('#body g.station').forEach((g) => {
       g.style.cursor = 'pointer';
@@ -88,7 +152,8 @@
         render();
       });
     });
-    document.querySelectorAll('#profile g.buttock').forEach((g) => {
+    // 버턱선: 선 자체 또는 우측 범례의 Y 항목을 클릭하면 같은 Y만 강조
+    document.querySelectorAll('#profile g.buttock, #profile g.legend-buttock').forEach((g) => {
       g.style.cursor = 'pointer';
       g.addEventListener('click', () => {
         const k = g.getAttribute('data-y');
@@ -111,6 +176,24 @@
     });
   }
 
+  // SVG 저장: 현재 화면의 <svg>를 그대로 .svg 파일로 내려받는다. 외부 라이브러리 없음.
+  function saveSvg(key) {
+    if (!state.table) return;
+    const host = $(key);
+    const svg = host && host.querySelector('svg');
+    if (!svg) return;
+    const text = '<?xml version="1.0" encoding="UTF-8"?>\n' + new XMLSerializer().serializeToString(svg);
+    const blob = new Blob([text], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${key}-plan.svg`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
   function applyYs() {
     const raw = $('ysInput').value;
     try {
@@ -130,10 +213,15 @@
   ['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove('over'); }));
   drop.addEventListener('drop', (e) => readFile(e.dataTransfer.files[0]));
   $('resetBtn').addEventListener('click', loadDefault);
+  $('clearBtn').addEventListener('click', clearData);
+  $('backBtn').addEventListener('click', goBack);
   $('equal').addEventListener('change', render);
   $('sym').addEventListener('change', render);
   $('ysApply').addEventListener('click', applyYs);
   $('ysInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') applyYs(); });
+  document.querySelectorAll('button[data-save]').forEach((b) => {
+    b.addEventListener('click', () => saveSvg(b.getAttribute('data-save')));
+  });
 
   loadDefault();
 })();
