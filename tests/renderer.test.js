@@ -53,8 +53,8 @@ test('Body 기본: 반폭 눈금은 0, 2, 4, 6, 8 (좌우 같은 절댓값)', ()
   assert.deepEqual([...new Set(ticks)].sort((a, b) => a - b), [0, 2, 4, 6, 8]);
 });
 
-test('Body 기본: 대표 스테이션 라벨(0, 4, 10, 12, 16, 20)만 표시해 겹침을 피한다', () => {
-  assert.deepEqual(majorLabels(renderBodyPlan(table, {})), [0, 4, 10, 12, 16, 20]);
+test('Body 기본: 대표 스테이션 라벨(0, 4, 12, 16, 20)만 표시해 겹침을 피한다', () => {
+  assert.deepEqual(majorLabels(renderBodyPlan(table, {})), [0, 4, 12, 16, 20]);
 });
 
 test('Body: 마우스 오버 툴팁(title)에 St·X·Y·Z가 들어 있다', () => {
@@ -216,5 +216,60 @@ test('모든 도면 출력에 NaN/undefined/Infinity가 없다', () => {
     renderProfilePlan(table, { ys: [1, 2, 4, 6, 7.5, 8, 8.13, 8.125], equal: true, selected: '8' }),
   ]) {
     assert.doesNotMatch(svg, /NaN|undefined|Infinity/);
+  }
+});
+
+// ── 사람 검토에서 발견된 Body Plan 문제 (1:1 OFF 기준) ───────────
+test('Body 1:1 OFF: CL 라벨과 St 20 라벨이 서로 겹치지 않는다(같은 위치 금지)', () => {
+  const svg = renderBodyPlan(table, { equal: false });
+  const cl = svg.match(/<text[^>]*>CL \(Y=0\)<\/text>/)[0];
+  const st20 = svg.match(/<text class="st-label"[^>]*>St 20<\/text>/);
+  if (st20) {
+    const pos = (t) => [Number(t.match(/x="([\d.-]+)"/)[1]), Number(t.match(/y="([\d.-]+)"/)[1])];
+    const [cx1, cy1] = pos(cl);
+    const [cx2, cy2] = pos(st20[0]);
+    assert.ok(Math.abs(cx1 - cx2) > 20 || Math.abs(cy1 - cy2) > 12, `CL(${cx1},${cy1}) 와 St 20(${cx2},${cy2}) 겹침`);
+  }
+});
+
+test('Body 1:1 OFF: St 10 라벨은 Y=0(CL) 눈금이 아니라 실제 St 10의 위치에 놓인다', () => {
+  const svg = renderBodyPlan(table, { equal: false });
+  const m = svg.match(/<text class="st-label" x="([\d.]+)"[^>]*>St 10 = /);
+  assert.ok(m, 'St 10 기준 단면 라벨 없음');
+  const cx = Number(svg.match(/class="cl-line" x1="([\d.]+)"/)[1]);
+  // 라벨은 CL 위가 아니라, 기준선 아래 실제 St 10 반폭 6.09에 맞춰 두거나 CL과 분리된 곳에 둬야 한다.
+  assert.ok(Math.abs(Number(m[1]) - cx) > 8, `St 10 라벨이 CL 눈금 위(x=${m[1]}, cx=${cx})에 있음`);
+});
+
+test('Body 기본(비대칭): 반폭 눈금이 왼쪽에도 8, 6, 4, 2 로 대칭 표시된다', () => {
+  const svg = renderBodyPlan(table, { symmetric: false, equal: false });
+  const labels = [...svg.matchAll(/class="y-tick"[^>]*>([^<]*)</g)].map((m) => m[1]);
+  for (const v of ['2', '4', '6', '8']) assert.ok(labels.includes(v), `눈금 ${v} 없음 (${labels})`);
+  // 왼쪽 눈금은 음수 표기가 아니라 절댓값으로 같은 숫자가 나와야 한다(좌우 대칭 표시)
+  assert.ok(labels.filter((l) => l === '8').length >= 2, `왼쪽 8 눈금 없음 (${labels})`);
+});
+
+test('Body 선택 강조(St 14): 선택 외 선은 dim 클래스를 달고, index.html에 .dim 스타일이 있다', () => {
+  const svg = renderBodyPlan(table, { selected: '14' });
+  // 스테이션 14는 한 그룹(St 14)뿐이므로, 흐려진 그룹 수 = 전체 그룹 수 − 1
+  const total = count(svg, /<g class="station[ "]/g);
+  assert.equal(count(svg, /<g class="station dim"/g), total - 1);
+  assert.equal(count(svg, /<g class="station"[^>]*data-key="14"/g), 1);
+  const html = require('node:fs').readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  assert.match(html, /\.station\.dim[^{]*\{[^}]*opacity/);
+});
+
+test('Body 1:1 OFF: 점선 CL 기둥이 어떤 스테이션 라벨(St 20 등) 글자 위를 지나지 않는다', () => {
+  const svg = renderBodyPlan(table, { equal: false });
+  const cx = Number(svg.match(/class="cl-line" x1="([\d.]+)"/)[1]);
+  const labels = [...svg.matchAll(/<text class="st-label" x="([\d.-]+)"[^>]*text-anchor="(\w+)"[^>]*>(St [\d.]+)</g)];
+  assert.ok(labels.length >= 4, `라벨 수 ${labels.length}`);
+  for (const [, xs, anchor, name] of labels) {
+    const x = Number(xs);
+    // 라벨 글자 폭은 대략 6px/글자. 시작·끝 쪽 기준으로 CL 기둥(cx)과 최소 4px 떨어져야 한다.
+    const width = name.length * 6;
+    const left = anchor === 'end' ? x - width : anchor === 'middle' ? x - width / 2 : x;
+    const right = anchor === 'start' ? x + width : anchor === 'middle' ? x + width / 2 : x;
+    assert.ok(!(left - 4 <= cx && cx <= right + 4), `${name} 라벨(${left.toFixed(1)}~${right.toFixed(1)})이 CL(x=${cx}) 위에 있음`);
   }
 });

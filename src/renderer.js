@@ -125,16 +125,16 @@ function renderBodyPlan(table, { symmetric = false, equal = false, selected = nu
   const cx = ax.toX(0);
   let body = '';
 
-  // 가로 눈금 + 수선(WL) 보조선 + Z 라벨
-  body += valueTicksHorizontal(ax, b, symmetric ? -8 : 0, 8, 2, !symmetric);
+  // 가로 눈금: 기본 모드도 좌우(-8~8)를 모두 그리고 왼쪽은 절댓값으로 표기해 대칭을 보여준다.
+  body += valueTicksHorizontal(ax, b, -8, 8, 2, !symmetric);
   for (const z of table.waterlines) {
     const y = ax.toY(z).toFixed(2);
     body += `<line class="wl-line" x1="${b.left}" x2="${b.left + b.width}" y1="${y}" y2="${y}" stroke="#ececec"/>`;
     body += `<text x="${b.left - 6}" y="${y}" text-anchor="end" dominant-baseline="middle" fill="#666" font-size="10">Z ${z}</text>`;
   }
-  // 중심선(CL)
+  // 중심선(CL): 라벨은 플롯 위 가운데, 스테이션 번호 라벨과 떨어진 위치
   body += `<line class="cl-line" x1="${cx.toFixed(2)}" x2="${cx.toFixed(2)}" y1="${b.top}" y2="${b.top + b.height}" stroke="#555" stroke-dasharray="4 3"/>`;
-  body += `<text x="${cx.toFixed(2)}" y="${b.top - 10}" text-anchor="middle" fill="#333">CL (Y=0)</text>`;
+  body += `<text class="cl-label" x="${cx.toFixed(2)}" y="${b.top - 34}" text-anchor="middle" fill="#333">CL (Y=0)</text>`;
 
   table.stations.forEach((s, idx) => {
     const color = PALETTE[idx % PALETTE.length];
@@ -160,17 +160,24 @@ function renderBodyPlan(table, { symmetric = false, equal = false, selected = nu
     }
   });
 
-  // 주요 스테이션 번호: 겹침을 피하려고 상단에는 좌(0·4)/우(12·16·20)의 대표 스테이션만 표시.
-  // 중앙 단면 St 10은 CL 바로 아래(킬 쪽)에 한 번만 표시하고, 나머지는 마우스 오버 툴팁으로 확인.
+  // 주요 스테이션 번호: 상단 대표 스테이션만 표시. 반폭이 0에 가까운 선수·선미(St 20, St 0)는
+  // 최외곽 점이 CL 기둥 바로 위에 찍히므로, 라벨을 CL 기둥과 분리된 바깥쪽 끝에 붙인다.
   const TOP_LABELS = { 0: -1, 4: -1, 12: 1, 16: 1, 20: 1 };
+  const clX = cx;
   for (const s of table.stations) {
     if (!(s.station in TOP_LABELS)) continue;
     const sg = TOP_LABELS[s.station];
     const topZ = table.waterlines[table.waterlines.length - 1];
-    const x = ax.toX(sg * s.halfBreadths[table.waterlines.length - 1]).toFixed(2);
-    body += `<text class="st-label" x="${x}" y="${(ax.toY(topZ) - 6).toFixed(2)}" text-anchor="middle" fill="#333" font-size="10">St ${s.station}</text>`;
+    const x = ax.toX(sg * s.halfBreadths[table.waterlines.length - 1]);
+    const y = (ax.toY(topZ) - 6).toFixed(2);
+    const near = Math.abs(x - clX) < 30; // CL 기둥에서 30px 안쪽이면 바깥 끝으로 민다
+    const lx = near ? (sg < 0 ? clX - 34 : clX + 34) : x;
+    const anchor = near ? (sg < 0 ? 'end' : 'start') : 'middle';
+    body += `<text class="st-label" x="${lx.toFixed(2)}" y="${y}" text-anchor="${anchor}" fill="#333" font-size="10">St ${s.station}</text>`;
   }
-  body += `<text class="st-label" x="${cx.toFixed(2)}" y="${(b.top + b.height + 14).toFixed(2)}" text-anchor="middle" fill="#333" font-size="10">St 10</text>`;
+  // 중앙 단면 St 10: 양쪽에 모두 그려지는 기준 단면이므로 CL 눈금 위가 아니라
+  // 플롯 아래 가로축 눈금 줄 바로 아래 '기준 St 10'으로 표시(CL 기둥과 분리).
+  body += `<text class="st-label" x="${(b.left + b.width - 4).toFixed(2)}" y="${(b.top + b.height + 46).toFixed(2)}" text-anchor="end" fill="#333" font-size="10">St 10 = 중앙 기준 단면(양쪽 표시)</text>`;
 
   if (!symmetric) {
     body += `<text x="${b.left + 4}" y="${b.top - 28}" fill="#333">← 후부 (St 0~10)</text>`;
