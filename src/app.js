@@ -51,7 +51,7 @@
     return true;
   }
 
-  function loadDefault() { loadText(SAMPLE_OFFSET_TEXT, '내장', 'offset-table.txt (내장)'); }
+  function loadDefault() { loadText(SAMPLE_OFFSET_TEXT, '내장', 'offset-table.txt'); }
 
   function clearData() {
     hist.set({ kind: '빈 상태', label: '데이터: 불러온 파일 없음', table: null });

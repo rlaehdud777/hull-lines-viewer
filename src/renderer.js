@@ -8,7 +8,7 @@
 
 const DEFAULT_BUTTOCKS = [1, 2, 4, 6, 7.5, 8];
 const PALETTE = ['#1f77b4', '#ff7f0e', '#2ca02c', '#d62728', '#9467bd', '#8c564b', '#e377c2'];
-const BUTTOCK_PALETTE = ['#17becf', '#bcbd22', '#7f7f7f', '#e6550d', '#3182bd', '#31a354', '#756bb1', '#636363'];
+const BUTTOCK_PALETTE = ['#0E7490', '#4D7C0F', '#7f7f7f', '#e6550d', '#3182bd', '#31a354', '#756bb1', '#636363'];
 const Y_LIMIT = 9; // 최대 반폭 8.20 위로 여백을 둔 Y축 상한
 const MAJOR_STATIONS = [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20];
 
@@ -210,11 +210,10 @@ function renderHalfBreadthPlan(table, { symmetric = false, equal = false, select
   body += valueTicksVertical(ax, b, yBottom, yTop, 2, false);
   body += stationAxis(table, ax, b);
 
-  // CL (Y=0): 비대칭 모드에서 CL은 플롯 아래 가장자리라 아래쪽 St 20 라벨과 같은 높이에 놓인다.
-  // 그래서 라벨은 플롯 바로 위 오른쪽 끝(방향 안내 아래)에 둔다. 가운데 설명 문구와도 떨어져 있다.
+  // CL (Y=0): 점선 오른쪽 끝(플롯 바깥, St 20 쪽) 옆 중간 높이에 둔다.
   const y0 = ax.toY(0).toFixed(2);
   body += `<line class="cl-line" x1="${b.left}" x2="${b.left + b.width}" y1="${y0}" y2="${y0}" stroke="#555" stroke-dasharray="4 3"/>`;
-  body += `<text class="cl-label" x="${b.left + b.width}" y="${b.top - 14}" text-anchor="end" fill="#333">CL (Y=0)</text>`;
+  body += `<text class="cl-label" x="${b.left + b.width + 6}" y="${y0 - 8}" dominant-baseline="middle" fill="#333">CL (Y=0)</text>`;
 
   const legend = [];
   table.waterlines.forEach((z, k) => {

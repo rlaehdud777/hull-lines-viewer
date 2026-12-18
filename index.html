@@ -152,8 +152,8 @@
 
   /* 비율 안내 아래: 흰 배경에서 대비가 약한 버턱선 색만 톤을 올린다(데이터·계산과 무관, 표시 색만 변경).
      Y=8.125(보라 계열)처럼 구분이 필요한 색은 그대로 둔다. */
-  .legend-buttock[data-y="1"] rect, .buttock[data-y="1"] path, .buttock[data-y="1"] circle { fill: #0E7490 !important; stroke: #0E7490 !important; }
-  .legend-buttock[data-y="2"] rect, .buttock[data-y="2"] path, .buttock[data-y="2"] circle { fill: #4D7C0F !important; stroke: #4D7C0F !important; }
+  /* 범례 네모(rect)만 색을 채운다. 버턱선(path)과 점(circle)은 fill="none"을 유지해야 하므로 건드리지 않는다. */
+  .legend-buttock[data-y="1"] rect, .legend-buttock[data-y="2"] rect { stroke: none !important; }
   .station, .wl-curve, .buttock { transition: opacity .15s; }
   .station.dim, .wl-curve.dim, .buttock.dim { opacity: .15; }
   .legend-buttock { cursor: pointer; }
@@ -167,7 +167,7 @@
 <body>
 <header class="top">
   <h1>선도 표시 앱 · Body / Half Breadth / Profile Plan</h1>
-  <div class="src" id="srcLabel">데이터: 기본 offset-table.txt (내장 · 스테이션 25개, 수선 7개)</div>
+  <div class="src" id="srcLabel">데이터: offset-table.txt (내장 · 스테이션 25개, 수선 7개)</div>
 </header>
 
 <main>
