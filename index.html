@@ -5,105 +5,226 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>선도 표시 앱 — Hull Lines Viewer</title>
 <style>
-  :root { --fg:#222; --muted:#666; --line:#e2e2e2; --bg:#fafafa; --card:#fff; --accent:#1f77b4; }
+  :root {
+    --bg: #F4F7FA;
+    --card: #FFFFFF;
+    --border: #E2E8F0;
+    --shadow: 0 1px 2px rgba(15, 41, 66, .06), 0 2px 8px rgba(15, 41, 66, .04);
+    --navy: #0F2942;
+    --blue: #2563EB;
+    --fg: #1E293B;
+    --muted: #64748B;
+    --ctl-h: 34px;
+    --radius: 8px;
+  }
   * { box-sizing: border-box; }
-  body { margin:0; font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; color:var(--fg); background:var(--bg); }
-  header { padding:14px 20px; background:#fff; border-bottom:1px solid var(--line); display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; }
-  header h1 { font-size:18px; margin:0; }
-  header .src { font-size:12px; color:var(--muted); }
-  main { max-width: 1040px; margin: 0 auto; padding: 16px; }
-  .toolbar { display:flex; flex-wrap:wrap; gap:10px 16px; align-items:center; background:var(--card); border:1px solid var(--line); border-radius:8px; padding:10px 14px; margin-bottom:12px; }
-  .toolbar label { font-size:13px; display:inline-flex; gap:6px; align-items:center; cursor:pointer; }
-  .toolbar input[type=text] { font-size:13px; padding:4px 6px; width:200px; border:1px solid #ccc; border-radius:4px; }
-  .toolbar button { font-size:13px; padding:5px 10px; border:1px solid #bbb; background:#fff; border-radius:4px; cursor:pointer; }
-  .toolbar button:hover { background:#f2f2f2; }
-  .drop { border:2px dashed #bbb; border-radius:8px; padding:12px; text-align:center; color:var(--muted); font-size:13px; background:#fff; margin-bottom:12px; }
-  .drop.over { border-color: var(--accent); color: var(--accent); }
-  .error { display:none; background:#fff1f0; border:1px solid #ffa39e; color:#a8071a; padding:10px 12px; border-radius:6px; margin-bottom:12px; font-size:13px; }
-  .error.show { display:block; }
-  .chart { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:8px 12px 4px; margin-bottom:14px; }
-  .chart h2 { font-size:15px; margin:6px 4px 2px; }
-  .chart .desc { font-size:12px; color:var(--muted); margin:0 4px 6px; }
-  .chart svg { display:block; margin:0 auto; }
-  .chart .tip { position:fixed; pointer-events:none; background:rgba(0,0,0,.8); color:#fff; font-size:12px; padding:4px 7px; border-radius:4px; display:none; z-index:10; }
-  .notes { font-size:12px; color:var(--muted); line-height:1.6; margin:6px 0 16px; }
-  .notes b { color:var(--fg); }
-  .ctrl { display:flex; flex-wrap:wrap; gap:8px; align-items:center; font-size:12px; margin:4px 4px 8px; }
-  .ctrl select { font-size:12px; padding:2px 4px; }
-  .chip { display:inline-flex; gap:4px; align-items:center; border:1px solid #ccc; border-radius:12px; padding:2px 8px; cursor:pointer; background:#fff; font-size:12px; }
-  .chip.on { background:#e7f1fb; border-color:var(--accent); }
-  .station.dim, .wl-curve.dim, .buttock.dim { opacity: .15; }
+  body {
+    margin: 0; color: var(--fg); background: var(--bg);
+    font-family: "Malgun Gothic", "Apple SD Gothic Neo", "Pretendard", sans-serif;
+    font-size: 14px; line-height: 1.45;
+  }
+
+  /* ── 헤더 ───────────────────────────────── */
+  header.top {
+    background: var(--navy); color: #fff; padding: 12px 20px;
+    display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: baseline; justify-content: space-between;
+  }
+  header.top h1 { font-size: 17px; font-weight: 700; margin: 0; letter-spacing: -.2px; }
+  header.top .src { font-size: 12px; color: #B6C6D8; }
+
+  main { max-width: 1120px; margin: 0 auto; padding: 14px 16px 24px; }
+
+  /* ── 업로드 바 (파일 선택 + 드래그앤드롭 통합) ─────── */
+  .upload-bar {
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    background: var(--card); border: 1px dashed #B9C6D6; border-radius: var(--radius);
+    padding: 8px 12px; margin-bottom: 10px; box-shadow: var(--shadow);
+    transition: border-color .15s, background .15s;
+  }
+  .upload-bar.over { border-color: var(--blue); background: #EFF6FF; }
+  .upload-bar .hint { color: var(--muted); font-size: 13px; flex: 1; min-width: 220px; }
+  .upload-bar .hint b { color: var(--navy); font-weight: 600; }
+  .upload-bar input[type=file] { font-size: 12px; color: var(--muted); max-width: 280px; }
+  input[type=file]::file-selector-button {
+    height: var(--ctl-h); padding: 0 12px; margin-right: 8px;
+    border: 1px solid #CBD5E1; border-radius: 6px; background: #fff; color: var(--navy);
+    font: inherit; font-size: 13px; cursor: pointer;
+  }
+  input[type=file]::file-selector-button:hover { background: #F1F5F9; }
+
+  /* ── 공통 버튼·입력창 (높이·모서리·상태 통일) ───── */
+  button {
+    height: var(--ctl-h); padding: 0 12px; border-radius: 6px;
+    border: 1px solid #CBD5E1; background: #fff; color: var(--navy);
+    font: inherit; font-size: 13px; font-weight: 500; cursor: pointer;
+    transition: background .12s, border-color .12s, color .12s;
+  }
+  button:hover:not(:disabled) { background: #F1F5F9; border-color: #94A3B8; }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+  button.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+  button.primary:hover:not(:disabled) { background: #1D4ED8; border-color: #1D4ED8; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+
+  input[type=text] {
+    height: var(--ctl-h); padding: 0 10px; border: 1px solid #CBD5E1; border-radius: 6px;
+    font: inherit; font-size: 13px; background: #fff; color: var(--fg);
+  }
+  input[type=text]:hover { border-color: #94A3B8; }
+  input[type=text]:focus { border-color: var(--blue); outline: none; box-shadow: 0 0 0 3px rgba(37,99,235,.15); }
+
+  /* ── 툴바 (컨트롤 한 줄) ─────────────────── */
+  .toolbar {
+    display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center;
+    background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 8px 12px; margin-bottom: 10px; box-shadow: var(--shadow);
+  }
+  .toolbar .sep { width: 1px; height: 22px; background: var(--border); margin: 0 4px; }
+  .toolbar label { font-size: 13px; display: inline-flex; gap: 6px; align-items: center; cursor: pointer; color: var(--fg); }
+  .toolbar input[type=checkbox] { accent-color: var(--blue); width: 15px; height: 15px; margin: 0; }
+  .toolbar .note { font-size: 12px; color: var(--muted); }
+
+  .error {
+    display: none; background: #FEF2F2; border: 1px solid #FCA5A5; color: #991B1B;
+    padding: 8px 12px; border-radius: var(--radius); margin-bottom: 10px; font-size: 13px;
+  }
+  .error.show { display: block; }
+
+  /* ── 도면 카드 ─────────────────────────── */
+  .chart {
+    background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 10px 14px 6px; margin-bottom: 12px; box-shadow: var(--shadow);
+  }
+  .chart-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .chart h2 { font-size: 15px; font-weight: 700; color: var(--navy); margin: 2px 0; }
+  .chart .desc { font-size: 12px; color: var(--muted); margin: 2px 0 6px; }
+  .chart svg { display: block; margin: 0 auto; max-height: 470px; width: 100%; }
+  .chart-actions button { height: 28px; padding: 0 10px; font-size: 12px; }
+
+  /* 칩: 스테이션·수선 버튼을 촘촘한 칩으로 */
+  .ctrl { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 4px 0 8px; }
+  .chip {
+    display: inline-flex; align-items: center; height: 24px; padding: 0 8px;
+    border: 1px solid #D5DEE8; border-radius: 999px; background: #fff; color: #334155;
+    font-size: 11.5px; cursor: pointer; user-select: none; transition: all .12s;
+  }
+  .chip:hover { border-color: #94A3B8; background: #F8FAFC; }
+  .chip.on { background: #DBEAFE; border-color: var(--blue); color: var(--navy); font-weight: 600; }
+
+  .ctrl.ys-row label { font-size: 13px; color: var(--fg); display: inline-flex; gap: 8px; align-items: center; }
+  .ctrl.ys-row input[type=text] { width: 260px; }
+  .ctrl.ys-row #ysMsg { font-size: 12px; color: #991B1B; }
+
+  /* ── 비율 안내 (SVG 안의 ratio-note) ─────────────
+     renderer.js가 fill을 속성으로 넣으므로 CSS로 덮어쓴다.
+     SVG 텍스트는 배경을 줄 수 없어서, 옅은 호박색 후광(stroke)으로 배지처럼 보이게 한다. */
+  .ratio-note {
+    font-weight: 600 !important; fill: #92400E !important;
+    stroke: #FEF3C7; stroke-width: 6px; stroke-linejoin: round; paint-order: stroke;
+  }
+
+  /* ── 텍스트 안내 박스 ──────────────────── */
+  .data-panel {
+    background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 8px 14px; margin-bottom: 12px; box-shadow: var(--shadow); font-size: 13px;
+  }
+  .data-panel summary { cursor: pointer; font-weight: 600; color: var(--navy); height: 28px; line-height: 28px; }
+  .data-table { border-collapse: collapse; margin: 8px 0; font-size: 11.5px; }
+  .data-table th, .data-table td { border: 1px solid var(--border); padding: 3px 7px; text-align: right; }
+  .data-table th { background: #F1F5F9; color: var(--navy); font-weight: 600; }
+
+  .notes {
+    font-size: 12.5px; color: #475569; line-height: 1.7;
+    background: #F8FAFC; border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 10px 14px; margin: 4px 0 16px;
+  }
+  .notes b { color: var(--navy); }
+  .notes code { background: #E2E8F0; padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+
+  .empty-card {
+    background: #FBFCFE; border: 1px dashed #B9C6D6; border-radius: var(--radius);
+    padding: 26px 16px; color: var(--muted); text-align: center; font-size: 13px;
+  }
+
+  .tip {
+    position: fixed; pointer-events: none; background: rgba(15, 41, 66, .92); color: #fff;
+    font-size: 12px; padding: 5px 8px; border-radius: 6px; display: none; z-index: 10;
+  }
+
+  /* 비율 안내 아래: 흰 배경에서 대비가 약한 버턱선 색만 톤을 올린다(데이터·계산과 무관, 표시 색만 변경).
+     Y=8.125(보라 계열)처럼 구분이 필요한 색은 그대로 둔다. */
+  .legend-buttock[data-y="1"] rect, .buttock[data-y="1"] path, .buttock[data-y="1"] circle { fill: #0E7490 !important; stroke: #0E7490 !important; }
+  .legend-buttock[data-y="2"] rect, .buttock[data-y="2"] path, .buttock[data-y="2"] circle { fill: #4D7C0F !important; stroke: #4D7C0F !important; }
   .station, .wl-curve, .buttock { transition: opacity .15s; }
-  .chart-actions { display:flex; justify-content:flex-end; margin:0 4px 4px; }
-  .chart-actions button { font-size:12px; padding:3px 8px; border:1px solid #bbb; background:#fff; border-radius:4px; cursor:pointer; }
-  .chart-actions button:disabled { opacity:.4; cursor:default; }
-  .empty-card { background:var(--card); border:1px dashed #bbb; border-radius:8px; padding:28px 16px; color:var(--muted); text-align:center; font-size:13px; margin-bottom:14px; }
-  .data-panel { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:8px 12px; margin-bottom:14px; font-size:12px; }
-  .data-panel summary { cursor:pointer; font-size:13px; }
-  .data-table { border-collapse:collapse; margin:8px 0; font-size:11px; }
-  .data-table th, .data-table td { border:1px solid #e2e2e2; padding:3px 6px; text-align:right; }
-  .data-table th { background:#f6f6f6; }
-  .legend-buttock { cursor:pointer; }
-  @media (max-width: 700px) { header{flex-direction:column;align-items:flex-start;} }
+  .station.dim, .wl-curve.dim, .buttock.dim { opacity: .15; }
+  .legend-buttock { cursor: pointer; }
+
+  @media (max-width: 700px) {
+    header.top { flex-direction: column; align-items: flex-start; }
+    .ctrl.ys-row input[type=text] { width: 100%; }
+  }
 </style>
 </head>
 <body>
-<header>
-  <div>
-    <h1>선도 표시 앱 (Body / Half Breadth / Profile Plan)</h1>
-    <div class="src" id="srcLabel">데이터: 기본 offset-table.txt (내장 · 스테이션 25개, 수선 7개)</div>
-  </div>
-  <div class="toolbar" style="margin:0">
-    <input type="file" id="file" accept=".txt,.csv" />
-    <span class="src">또는 .txt/.csv 를 아래 영역에 끌어다 놓으세요</span>
-  </div>
+<header class="top">
+  <h1>선도 표시 앱 · Body / Half Breadth / Profile Plan</h1>
+  <div class="src" id="srcLabel">데이터: 기본 offset-table.txt (내장 · 스테이션 25개, 수선 7개)</div>
 </header>
 
 <main>
-  <div class="drop" id="drop">여기에 offset 파일(.txt / .csv)을 끌어다 놓으면 모든 도면을 다시 그립니다.</div>
+  <div class="upload-bar" id="drop">
+    <span class="hint"><b>오프셋 파일 열기</b> · 파일을 고르거나 .txt / .csv를 끌어다 놓으세요.</span>
+    <input type="file" id="file" accept=".txt,.csv" />
+  </div>
   <div class="error" id="err"></div>
 
   <div class="toolbar">
     <button id="resetBtn" type="button">기본 데이터로 되돌리기</button>
     <button id="clearBtn" type="button">현재 파일 비우기</button>
     <button id="backBtn" type="button" disabled>이전 상태로 되돌리기</button>
-    <label><input type="checkbox" id="equal"> 1:1 비율 고정 (실제 비율로 보기)</label>
-    <label><input type="checkbox" id="sym"> Body / Half Breadth 대칭 보기 (-Y ~ +Y)</label>
-    <span class="src">선택 강조: 도면에서 선을 클릭하면 나머지가 흐려집니다. 다시 클릭하면 해제.</span>
+    <span class="sep"></span>
+    <label><input type="checkbox" id="equal"> 1:1 비율 고정</label>
+    <label><input type="checkbox" id="sym"> 대칭 보기 (-Y ~ +Y)</label>
+    <span class="note">선을 클릭하면 나머지가 흐려집니다. 다시 클릭하면 해제.</span>
   </div>
 
   <section class="chart">
-    <h2>1. Body Plan (정면도, Y–Z)</h2>
+    <div class="chart-head">
+      <h2>1. Body Plan (정면도, Y–Z)</h2>
+      <div class="chart-actions"><button type="button" data-save="body">SVG 저장</button></div>
+    </div>
     <p class="desc">기본: 후부(St 0~10)는 CL 왼쪽, 전부(St 10~20)는 오른쪽. 중앙 단면 St 10은 양쪽 모두 표시.</p>
     <div class="ctrl" id="bodyChips"></div>
-    <div class="chart-actions"><button type="button" data-save="body">SVG 저장</button></div>
     <div id="body"></div>
   </section>
 
   <section class="chart">
-    <h2>2. Half Breadth Plan (평면도, X–Y)</h2>
+    <div class="chart-head">
+      <h2>2. Half Breadth Plan (평면도, X–Y)</h2>
+      <div class="chart-actions"><button type="button" data-save="hb">SVG 저장</button></div>
+    </div>
     <p class="desc">수선(Z)별 반폭 곡선. X는 실제 스테이션 위치(position) 기준, 간격은 비등간격입니다.</p>
     <div class="ctrl" id="hbChips"></div>
-    <div class="chart-actions"><button type="button" data-save="hb">SVG 저장</button></div>
     <div id="hb"></div>
   </section>
 
   <section class="chart">
-    <h2>3. Profile Plan (측면도, X–Z, 버턱선)</h2>
+    <div class="chart-head">
+      <h2>3. Profile Plan (측면도, X–Z, 버턱선)</h2>
+      <div class="chart-actions"><button type="button" data-save="profile">SVG 저장</button></div>
+    </div>
     <p class="desc">일정 반폭 Y에서 선체를 자른 버턱선. 각 스테이션 교차점만 직선으로 연결합니다.</p>
-    <div class="ctrl">
-      <label>버턱선 Y 추가/변경 (쉼표로 구분, 소수 3자리까지):
+    <div class="ctrl ys-row">
+      <label>버턱선 Y (쉼표 구분, 소수 3자리)
         <input type="text" id="ysInput" value="1, 2, 4, 6, 7.5, 8">
       </label>
-      <button type="button" id="ysApply">적용</button>
-      <span id="ysMsg" style="color:#a8071a"></span>
+      <button type="button" id="ysApply" class="primary">적용</button>
+      <span id="ysMsg"></span>
     </div>
-    <div class="chart-actions"><button type="button" data-save="profile">SVG 저장</button></div>
     <div id="profile"></div>
   </section>
 
   <details class="data-panel">
-    <summary>원본 오프셋 데이터 표 보기 (접힘)</summary>
+    <summary>원본 오프셋 데이터 표 보기</summary>
     <div id="dataTable"></div>
   </details>
 
