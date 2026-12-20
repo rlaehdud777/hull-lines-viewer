@@ -2,16 +2,27 @@
 
 오프셋 테이블(`offset-table.txt`)로 선도 3종(Body Plan, Half Breadth Plan, Profile Plan)을 그리는 정적 웹 앱입니다. 빌드 도구·서버 없이 HTML, CSS, JavaScript, SVG만 씁니다.
 
-## 실행 방법
+## 한눈에 보기 (주요 파일)
 
-### 1. 그냥 열기 (가장 간단)
-`index.html`을 브라우저로 더블클릭하면 됩니다. 기본 데이터(`src/sample-data.js`에 내장)로 바로 그려지므로 `file://`에서도 동작합니다.
+| 구분 | 경로 | 내용 |
+|---|---|---|
+| 앱 화면 | `index.html` | 화면 구성과 스타일 |
+| 계산 | `src/geometry.js` | 버턱선 교차점 계산(선형 보간), 입력 검증 |
+| 파싱 | `src/parser.js` | offset 표 읽기, 한국어 오류 |
+| 그리기 | `src/renderer.js` | Body / Half Breadth / Profile SVG |
+| 상태 | `src/history.js` | 이전 상태로 되돌리기 스택 |
+| 동작 | `src/app.js` | 파일 입력, 버튼, 선택, SVG 저장 |
+| 내장 데이터 | `src/sample-data.js` | 원본 offset-table.txt 내장본 |
+| 테스트 | `tests/` | `node --test tests/` (76개) |
+| 문서 | `README.md`, `DEVLOG.md`, `VERIFICATION.md`, `APP_GUIDE.md`, `VIDEO_SCRIPT.md` | 실행법, 개발 기록, 검증표, 앱 설명서, 발표 대본 |
 
-### 2. 로컬 서버로 열기
-```bash
-python -m http.server 8000
-```
-브라우저에서 `http://localhost:8000` 을 엽니다.
+> 곡선(Catmull-Rom 등) 보간 기능은 포함하지 않았습니다. 정확성 기준은 직선 선형 보간입니다.
+
+## 실행 방법 (file:// 환경)
+
+1. 저장소를 내려받은 뒤 `index.html`을 브라우저로 **더블클릭**하면 바로 실행됩니다. 별도 서버나 설치가 필요 없습니다.
+2. 기본 데이터는 `src/sample-data.js`에 들어 있어서 `file://`에서도 동작합니다.
+3. 로컬 서버를 쓰고 싶다면 저장소 폴더에서 `python -m http.server 8000` 후 `http://localhost:8000`을 엽니다.
 
 ## 사용법
 - **파일 불러오기**: 상단 파일 선택, 또는 `.txt` / `.csv`를 점선 영역에 끌어다 놓습니다. 잘못된 파일은 한국어 오류로 알려 주고 화면은 그대로 둡니다.
